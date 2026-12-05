@@ -15283,6 +15283,8 @@ public sealed class AppTests : IDisposable
         Assert.Equal(SampleRecord().Entries, saved.Entries);
         Assert.Null(saved.Absence);
         Assert.Equal([CorrectionA], saved.Corrections);
+        // AC-6 (563): an absence day has no mark, so the replaced day has none either.
+        Assert.Null(saved.Workplace);
     }
 
     // AC-5 (310)
@@ -15349,6 +15351,99 @@ public sealed class AppTests : IDisposable
         Assert.Equal(SampleRecord().Entries, saved.Entries);
         Assert.Empty(saved.Corrections);
         Assert.DoesNotContain("\"corrections\"", ReadDay(ImportDay));
+    }
+
+    // Job 563 ------------------------------------------------------------------------------
+
+    /// <summary>Saves the import day like <see cref="SaveOtherDay"/>, marked with <paramref name="workplace"/>.</summary>
+    private void SaveMarkedDay(Workplace workplace, params BalanceCorrection[] corrections) =>
+        new DayStore(data.Path).Save(ImportDate,
+            new DayRecord([new DayEntry(EntryKind.Arrival, new TimeOnly(6, 0))], null, corrections, workplace));
+
+    /// <summary>The workplace a test case names: <c>home</c> or <c>office</c>.</summary>
+    private static Workplace MarkOf(string mark) => mark == "home" ? Workplace.Home : Workplace.Office;
+
+    // AC-1 (563), AC-2 (563)
+    [Theory]
+    [InlineData("home")]
+    [InlineData("office")]
+    public void Import_Replace_KeepsTheWorkplaceMark(string mark)
+    {
+        Workplace workplace = MarkOf(mark);
+        using TempFolder source = SampleSource();
+        SaveMarkedDay(workplace);
+
+        (int exitCode, string output) = ImportAnswering(source, "yes");
+
+        Assert.Equal(0, exitCode);
+        DayStore store = new DayStore(data.Path);
+        DayRecord saved = store.Load(ImportDate);
+        Assert.Equal(SampleRecord().Entries, saved.Entries);
+        Assert.Equal(workplace, saved.Workplace);
+        Assert.Empty(saved.Corrections);
+        Assert.Null(saved.Absence);
+        if (workplace == Workplace.Home)
+        {
+            Assert.Equal(1, HomeOfficeCount.Calculate(store, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)));
+        }
+
+        string[] frame = LastLayout(output).Select(l => l.Trim()).ToArray();
+        Assert.Contains($"Imported 1 day from {source.Path}", frame);
+        Assert.Contains("0 already there · 0 kept", frame);
+    }
+
+    // AC-3 (563)
+    [Theory]
+    [InlineData("home", 0, " Its home-office mark is kept.")]
+    [InlineData("office", 0, " Its office mark is kept.")]
+    [InlineData("home", 1, " Its 1 balance correction is kept. Its home-office mark is kept.")]
+    [InlineData("home", 2, " Its 2 balance corrections are kept. Its home-office mark is kept.")]
+    public void Import_ReplaceQuestion_SaysTheMarkIsKept(string mark, int count, string sentences)
+    {
+        using TempFolder source = SampleSource();
+        SaveMarkedDay(MarkOf(mark), new[] { CorrectionA, CorrectionB }.Take(count).ToArray());
+
+        (_, string output) = ImportAnswering(source, "no");
+
+        Assert.Contains(
+            $"{ImportDay} already has a different day. Replace it with the imported one?{sentences} Type yes to replace.",
+            output);
+    }
+
+    // AC-4 (563)
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void Import_SameEntriesWithMark_IsAlreadyThere_AndUntouched(int count)
+    {
+        using TempFolder source = SampleSource();
+        new DayStore(data.Path).Save(ImportDate,
+            new DayRecord(SampleRecord().Entries, null, new[] { CorrectionA, CorrectionB }.Take(count).ToArray(), Workplace.Home));
+        Dictionary<string, (DateTime Written, byte[] Bytes)> before = DataSnapshot();
+
+        (_, string output) = ImportAnswering(source);
+
+        Assert.DoesNotContain("already has a different day", output);
+        AssertSameSnapshot(before);
+        string[] frame = LastLayout(output).Select(l => l.Trim()).ToArray();
+        Assert.Contains($"Imported 0 days from {source.Path}", frame);
+        Assert.Contains("1 already there · 0 kept", frame);
+    }
+
+    // AC-5 (563)
+    [Theory]
+    [InlineData("no")]
+    [InlineData(null)]
+    public void Import_NotReplaced_LeavesTheMarkedDayAlone(string? answer)
+    {
+        using TempFolder source = SampleSource();
+        SaveMarkedDay(Workplace.Home, CorrectionA);
+        Dictionary<string, (DateTime Written, byte[] Bytes)> before = DataSnapshot();
+
+        (_, string output) = ImportAnswering(source, answer);
+
+        AssertSameSnapshot(before);
+        Assert.Contains("0 already there · 1 kept", LastLayout(output).Select(l => l.Trim()));
     }
 
     // AC-10: a failed save is a yellow line, and the remaining days continue.

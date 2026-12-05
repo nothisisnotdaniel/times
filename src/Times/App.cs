@@ -1481,7 +1481,8 @@ internal sealed class App
     }
 
     // Writes a day that has no file, counts one that is already there, and queues one that differs. A replaced day
-    // keeps the existing day's balance corrections (in their order): the old tool's files never hold any.
+    // keeps the existing day's balance corrections (in their order) and, unless it is imported as an absence, its
+    // workplace mark: the old tool's files never hold either.
     private void PlaceImported(ImportRun run, DateOnly day, DayRecord imported)
     {
         DayRecord existing;
@@ -1503,7 +1504,9 @@ internal sealed class App
             return;
         }
 
-        DayRecord record = new DayRecord(imported.Entries, imported.Absence, existing.Corrections, imported.Workplace);
+        // A workplace never goes with an absence, so an imported absence drops the existing mark.
+        Workplace? workplace = imported.Workplace ?? (imported.Absence is null ? existing.Workplace : null);
+        DayRecord record = new DayRecord(imported.Entries, imported.Absence, existing.Corrections, workplace);
 
         if (existing.Equals(record))
         {
@@ -1543,7 +1546,7 @@ internal sealed class App
             {
                 ImportConflict conflict = run.Conflicts[i];
                 string date = ReportDate(conflict.Day);
-                Draw(null, new Markup($"[grey]{date} already has a different day. Replace it with the imported one?{KeptCorrections(conflict.Record.Corrections.Count)} Type yes to replace.[/]"), false);
+                Draw(null, new Markup($"[grey]{date} already has a different day. Replace it with the imported one?{KeptCorrections(conflict.Record.Corrections.Count)}{KeptWorkplace(conflict.Record.Workplace)} Type yes to replace.[/]"), false);
                 PlaceCursor();
                 int width = console.Profile.Width;
                 string? typed = editor.ReadValue(InputColumn, InputLine, width - InputColumn - 2, framePlaceholder, out bool cancelled,
@@ -1585,6 +1588,14 @@ internal sealed class App
         0 => "",
         1 => " Its 1 balance correction is kept.",
         _ => $" Its {count.ToString(CultureInfo.InvariantCulture)} balance corrections are kept.",
+    };
+
+    // The sentence the replace question adds for the workplace mark a replaced day keeps; empty when it has none.
+    private static string KeptWorkplace(Workplace? workplace) => workplace switch
+    {
+        Workplace.Home => " Its home-office mark is kept.",
+        Workplace.Office => " Its office mark is kept.",
+        _ => "",
     };
 
     // The summary: the imported count, the grey counts, the yellow problems and warnings, then the skipped names.
