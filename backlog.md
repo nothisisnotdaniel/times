@@ -150,7 +150,7 @@ The order of the lines is the priority. Add items with `python3 factory/tools/jo
 - [x] [#60](backlog/060-tray-no-left-today-row-on.md) Tray: no Left today row on an absent day → 502-tray-absent-left-row.94c2a361e15d46b4bc8511698f4914a1
 - [ ] [#61](backlog/061-tray-windows-icon-check-and-handle.md) Tray: Windows icon check and handle cleanup
 - [ ] [#69](backlog/069-keep-the-home-office-mark-when.md) Keep the home-office mark when import replaces a day
-- [ ] [#70](backlog/070-name-the-valid-values-when-a.md) Name the valid values when a setting falls back
+- [x] [#70](backlog/070-name-the-valid-values-when-a.md) Name the valid values when a setting falls back → 562-setting-valid-values.60ad0e3c6ff94a4cb7b32fffacac8d5e
 - [ ] [#72](backlog/072-run-the-windows-and-linux-file.md) Run the Windows and Linux file checks in CI
 - [ ] [#74](backlog/074-readme-take-the-signing-key-from.md) README: take the signing key from the release tag
 - [ ] [#77](backlog/077-sync-send-exits-1-when-a.md) Sync send exits 1 when a work item fails
