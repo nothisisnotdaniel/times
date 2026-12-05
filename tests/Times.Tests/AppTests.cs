@@ -15283,7 +15283,8 @@ public sealed class AppTests : IDisposable
         Assert.Equal(SampleRecord().Entries, saved.Entries);
         Assert.Null(saved.Absence);
         Assert.Equal([CorrectionA], saved.Corrections);
-        // AC-6 (563): an absence day has no mark, so the replaced day has none either.
+        // AC-6 (563): an absence day has no mark, so the replaced day has none either. The guard that drops an existing
+        // mark for an imported absence cannot be reached here: old-tool files never hold an absence.
         Assert.Null(saved.Workplace);
     }
 
