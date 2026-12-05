@@ -167,7 +167,8 @@ Every factory agent reads this file before working on Times. Keep it short and a
   default for that setting only (`SettingValues.Fallbacks`, file order): the panel shows a yellow
   `! settings.json has a wrong value for "<name>": its default <d> is used. Valid: <v>.` line per name above the rows
   (`SettingsPanel.FallbackLine`: default and values as typed into the file, `true, false`, `a whole number from <min> to
-  <max>` or the options in order; cut with `…`), and the raw value is kept on save byte for byte until that setting is changed. Unknown names are kept on save, and every change is saved at once.
+  <max>` or the options in order; cut with `…`), and the raw value is kept on save byte for byte until that setting
+  is changed. Unknown names are kept on save, and every change is saved at once.
 - **Target and balance:** `DayRecord.TimeLeft(target)` counts down from the target `App.RenderDay`
   reads from `daily-target` in `settings.json` on every redraw (missing, broken or out of range: 480;
   never written). Below the `Breaks` line, `DayView` shows `Target 8:00 · day -0:30 · balance +1:15`

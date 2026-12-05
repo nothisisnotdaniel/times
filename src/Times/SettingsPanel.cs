@@ -44,10 +44,10 @@ internal static class SettingsPanel
 
         foreach (string fallback in values.Fallbacks)
         {
-            if (registry.TryGet(fallback, out Setting setting))
-            {
-                lines.Add(new OneLine(new Markup($"[yellow]{Markup.Escape(FallbackLine(setting))}[/]")));
-            }
+            string text = registry.TryGet(fallback, out Setting setting)
+                ? FallbackLine(setting)
+                : $"! {SettingsStore.FileName} has a wrong value for \"{fallback}\": its default is used.";
+            lines.Add(new OneLine(new Markup($"[yellow]{Markup.Escape(text)}[/]")));
         }
 
         IReadOnlyList<Setting> settings = registry.Settings;
@@ -86,9 +86,12 @@ internal static class SettingsPanel
     /// The plain text of the yellow line for a setting whose value in the file fell back to its default:
     /// the name, the default and the valid values, both as typed into <c>settings.json</c>.
     /// </summary>
-    public static string FallbackLine(Setting setting) =>
-        $"! {SettingsStore.FileName} has a wrong value for \"{setting.Name}\": its default {JsonForm(setting.Default)} is used. "
-        + $"Valid: {ValidValues(setting)}.";
+    public static string FallbackLine(Setting setting)
+    {
+        string line = $"! {SettingsStore.FileName} has a wrong value for \"{setting.Name}\": its default {JsonForm(setting.Default)} is used.";
+        string valid = ValidValues(setting);
+        return valid.Length == 0 ? line : $"{line} Valid: {valid}.";
+    }
 
     /// <summary>
     /// The values <paramref name="setting"/> can take, as typed into <c>settings.json</c>: <c>true, false</c>,
