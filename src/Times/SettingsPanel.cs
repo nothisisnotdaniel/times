@@ -30,7 +30,7 @@ internal static class SettingsPanel
     /// <paramref name="selected"/> marked. When <paramref name="unreadableReason"/> (plain text, escaped
     /// here) is not null, a red <c>The settings cannot be read: …</c> line and a grey line with what to
     /// do come first. Each name in <see cref="SettingValues.Fallbacks"/> gets a yellow
-    /// <c>! settings.json has a wrong value for "&lt;name&gt;": its default is used.</c> line next, in
+    /// <c>! settings.json has a wrong value for "&lt;name&gt;": its default … is used. Valid: ….</c> line next, in
     /// file order (see <see cref="FallbackLine"/>).
     /// </summary>
     public static IRenderable Render(SettingsRegistry registry, SettingValues values, int selected, string? unreadableReason)
@@ -44,7 +44,10 @@ internal static class SettingsPanel
 
         foreach (string fallback in values.Fallbacks)
         {
-            lines.Add(new OneLine(new Markup($"[yellow]{Markup.Escape(FallbackLine(fallback))}[/]")));
+            string text = registry.TryGet(fallback, out Setting setting)
+                ? FallbackLine(setting)
+                : $"! {SettingsStore.FileName} has a wrong value for \"{fallback}\": its default is used.";
+            lines.Add(new OneLine(new Markup($"[yellow]{Markup.Escape(text)}[/]")));
         }
 
         IReadOnlyList<Setting> settings = registry.Settings;
@@ -79,8 +82,34 @@ internal static class SettingsPanel
     /// </summary>
     public static int LineOf(int index, bool unreadable, int fallbacks) => 1 + (unreadable ? 2 : 0) + fallbacks + index;
 
-    /// <summary>The plain text of the yellow line for a setting whose value in the file fell back to its default.</summary>
-    public static string FallbackLine(string name) => $"! {SettingsStore.FileName} has a wrong value for \"{name}\": its default is used.";
+    /// <summary>
+    /// The plain text of the yellow line for a setting whose value in the file fell back to its default:
+    /// the name, the default and the valid values, both as typed into <c>settings.json</c>.
+    /// </summary>
+    public static string FallbackLine(Setting setting)
+    {
+        string line = $"! {SettingsStore.FileName} has a wrong value for \"{setting.Name}\": its default {JsonForm(setting.Default)} is used.";
+        string valid = ValidValues(setting);
+        return valid.Length == 0 ? line : $"{line} Valid: {valid}.";
+    }
+
+    /// <summary>
+    /// The values <paramref name="setting"/> can take, as typed into <c>settings.json</c>: <c>true, false</c>,
+    /// <c>a whole number from &lt;min&gt; to &lt;max&gt;</c>, or the options in registration order.
+    /// </summary>
+    public static string ValidValues(Setting setting) => setting.Kind switch
+    {
+        SettingKind.OnOff => "true, false",
+        SettingKind.Number => string.Create(CultureInfo.InvariantCulture, $"a whole number from {setting.Min} to {setting.Max}"),
+        SettingKind.Choice => string.Join(", ", setting.Options),
+        _ => string.Empty,
+    };
+
+    private static string JsonForm(object value) => value switch
+    {
+        bool on => on ? "true" : "false",
+        _ => FormatValue(value),
+    };
 
     /// <summary>How a value is shown: <c>on</c>/<c>off</c>, an invariant number, or the option's text.</summary>
     public static string FormatValue(object value) => value switch

@@ -7,10 +7,10 @@ public sealed class SettingsPanelTests
 {
     private const int Width = 80;
 
-    private static string[] Render(IRenderable panel)
+    private static string[] Render(IRenderable panel, int width = Width)
     {
         TestConsole console = new TestConsole();
-        console.Profile.Width = Width;
+        console.Profile.Width = width;
         console.Write(panel);
         return console.Output.TrimEnd('\n').Split('\n');
     }
@@ -153,10 +153,13 @@ public sealed class SettingsPanelTests
             "{\"settings\":{\"daily-target\":600,\"holiday-country\":\"Germany\",\"holiday-state\":\"XX\"}}");
         int row = registry.Settings.ToList().FindIndex(s => s.Name == "holiday-state");
 
-        string[] lines = Render(SettingsPanel.Render(registry, values, row, null));
+        string[] lines = Render(SettingsPanel.Render(registry, values, row, null), 200);
         string output = RenderAnsi(SettingsPanel.Render(registry, values, row, null));
 
-        Assert.Equal("! settings.json has a wrong value for \"holiday-state\": its default is used.", Inner(lines[1]));
+        Assert.Equal(
+            "! settings.json has a wrong value for \"holiday-state\": its default none is used. "
+            + "Valid: none, BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH.",
+            Inner(lines[1]));
         Assert.StartsWith("  daily-target", Inner(lines[2]));
         Assert.Matches(@"^› holiday-state +none ", Inner(lines[SettingsPanel.LineOf(row, false, 1)]));
         Assert.Matches(@"\x1b\[(33|93|38;5;11)m! settings\.json has a wrong value", output);
@@ -170,10 +173,10 @@ public sealed class SettingsPanelTests
     {
         SettingValues values = SettingValues.FromJson(SettingsStoreTests.Registry(), "{\"settings\":{\"theme\":\"blue\",\"round\":1}}");
 
-        string[] lines = Render(SettingsPanel.Render(SettingsStoreTests.Registry(), values, 0, null));
+        string[] lines = Render(SettingsPanel.Render(SettingsStoreTests.Registry(), values, 0, null), 120);
 
-        Assert.Equal("! settings.json has a wrong value for \"theme\": its default is used.", Inner(lines[1]));
-        Assert.Equal("! settings.json has a wrong value for \"round\": its default is used.", Inner(lines[2]));
+        Assert.Equal("! settings.json has a wrong value for \"theme\": its default dark is used. Valid: dark, light, [red]x[/].", Inner(lines[1]));
+        Assert.Equal("! settings.json has a wrong value for \"round\": its default false is used. Valid: true, false.", Inner(lines[2]));
         Assert.Equal("› round   off   Round times", Inner(lines[SettingsPanel.LineOf(0, false, 2)]));
         Assert.Equal("  theme   dark  Theme", Inner(lines[SettingsPanel.LineOf(2, false, 2)]));
         Assert.Equal(3, SettingsPanel.LineOf(0, false, 2));
@@ -195,5 +198,107 @@ public sealed class SettingsPanelTests
         Assert.StartsWith("│ ! settings.json has a wrong value for \"nnn", lines[1]);
         Assert.EndsWith("… │", lines[1]);
         Assert.Equal(Width, lines[1].Length);
+    }
+
+    // 562 AC-1
+    [Fact]
+    public void FallbackLine_Choice_NamesTheDefault_AndEveryOption_InOrder_MarkupShownLiterally()
+    {
+        SettingsStoreTests.Registry().TryGet("theme", out Setting theme);
+        SettingValues values = SettingValues.FromJson(SettingsStoreTests.Registry(), "{\"settings\":{\"theme\":\"blue\"}}");
+
+        string[] lines = Render(SettingsPanel.Render(SettingsStoreTests.Registry(), values, 0, null), 120);
+
+        string expected = "! settings.json has a wrong value for \"theme\": its default dark is used. Valid: dark, light, [red]x[/].";
+        Assert.Equal(expected, SettingsPanel.FallbackLine(theme));
+        Assert.Equal(expected, Inner(lines[1]));
+        Assert.Equal("dark, light, [red]x[/]", SettingsPanel.ValidValues(theme));
+    }
+
+    // 562 AC-2
+    [Fact]
+    public void FallbackLine_Number_NamesTheDefault_AndTheRange_WithANegativeMinimum()
+    {
+        SettingsStoreTests.Registry().TryGet("target", out Setting target);
+        SettingValues values = SettingValues.FromJson(SettingsStoreTests.Registry(), "{\"settings\":{\"target\":721}}");
+
+        string[] lines = Render(SettingsPanel.Render(SettingsStoreTests.Registry(), values, 0, null), 120);
+
+        string expected = "! settings.json has a wrong value for \"target\": its default 480 is used. Valid: a whole number from -10 to 720.";
+        Assert.Equal(expected, SettingsPanel.FallbackLine(target));
+        Assert.Equal(expected, Inner(lines[1]));
+    }
+
+    // 562 AC-2
+    [Fact]
+    public void FallbackLine_Number_UsesInvariantDigits()
+    {
+        SettingsRegistry registry = SettingsRegistry.CreateDefault();
+        registry.TryGet("daily-target", out Setting target);
+
+        Assert.Equal(
+            "! settings.json has a wrong value for \"daily-target\": its default 480 is used. Valid: a whole number from 0 to 1440.",
+            SettingsPanel.FallbackLine(target));
+    }
+
+    // 562 AC-3
+    [Fact]
+    public void FallbackLine_OnOff_UsesTheJsonSpellings_ForBothDefaults()
+    {
+        SettingsRegistry registry = new SettingsRegistry();
+        registry.RegisterOnOff("a", "x", false);
+        registry.RegisterOnOff("b", "y", true);
+        SettingValues values = SettingValues.FromJson(registry, "{\"settings\":{\"a\":\"on\",\"b\":1}}");
+
+        string[] lines = Render(SettingsPanel.Render(registry, values, 0, null), 120);
+
+        Assert.Equal("! settings.json has a wrong value for \"a\": its default false is used. Valid: true, false.", Inner(lines[1]));
+        Assert.Equal("! settings.json has a wrong value for \"b\": its default true is used. Valid: true, false.", Inner(lines[2]));
+        Assert.Matches(@"^› a +off ", Inner(lines[3]));
+        Assert.Matches(@"^  b +on ", Inner(lines[4]));
+    }
+
+    // 562 AC-4
+    [Fact]
+    public void FallbackLine_LongerThanThePanel_IsYellow_CutWithEllipsis_AndRowsStayInPlace()
+    {
+        SettingsRegistry registry = SettingsRegistry.CreateDefault();
+        int row = registry.Settings.ToList().FindIndex(s => s.Name == "holiday-state");
+        SettingValues values = SettingValues.FromJson(registry, "{\"settings\":{\"holiday-state\":\"XX\"}}");
+
+        string[] lines = Render(SettingsPanel.Render(registry, values, row, null));
+        string output = RenderAnsi(SettingsPanel.Render(registry, values, row, null));
+
+        Assert.StartsWith("│ ! settings.json has a wrong value for \"holiday-state\": its default none", lines[1]);
+        Assert.EndsWith("… │", lines[1]);
+        Assert.Equal(Width, lines[1].Length);
+        Assert.Matches(@"\x1b\[(33|93|38;5;11)m! settings\.json has a wrong value for ""holiday-state"": its default none", output);
+        Assert.Matches(@"^› holiday-state +none ", Inner(lines[SettingsPanel.LineOf(row, false, 1)]));
+        Assert.Equal(registry.Settings.Count + 4, lines.Length);
+    }
+
+    // 562 AC-4: a fallback whose name the rendering registry does not hold still gets its line, so LineOf stays right.
+    [Fact]
+    public void FallbackLine_NameMissingFromTheRegistry_KeepsTheNameOnlyLine_AndTheRowsInPlace()
+    {
+        SettingValues values = SettingValues.FromJson(SettingsStoreTests.Registry(), "{\"settings\":{\"theme\":\"blue\"}}");
+        SettingsRegistry other = new SettingsRegistry();
+        other.RegisterOnOff("round", "Round times", false);
+
+        string[] lines = Render(SettingsPanel.Render(other, values, 0, null), 120);
+
+        Assert.Equal("! settings.json has a wrong value for \"theme\": its default is used.", Inner(lines[1]));
+        Assert.Equal("› round  off  Round times", Inner(lines[SettingsPanel.LineOf(0, false, 1)]));
+        Assert.Equal(5, lines.Length);
+    }
+
+    // 562 AC-1..3: a kind with no valid values to name leaves out the Valid part instead of showing "Valid: .".
+    [Fact]
+    public void FallbackLine_UnknownKind_LeavesOutTheValidPart()
+    {
+        Setting odd = new Setting("odd", "x", (SettingKind)99, "a", 0, 0, []);
+
+        Assert.Equal(string.Empty, SettingsPanel.ValidValues(odd));
+        Assert.Equal("! settings.json has a wrong value for \"odd\": its default a is used.", SettingsPanel.FallbackLine(odd));
     }
 }
