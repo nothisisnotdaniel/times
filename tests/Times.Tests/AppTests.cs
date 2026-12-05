@@ -13684,7 +13684,7 @@ public sealed class AppTests : IDisposable
         int alertTarget = registry.Settings.ToList().FindIndex(x => x.Name == "alert-target");
         int state = registry.Settings.ToList().FindIndex(x => x.Name == "holiday-state");
         string nextState = registry.Settings[state].Options[1];
-        const string Yellow = "! settings.json has a wrong value for \"holiday-state\": its default is used.";
+        const string Yellow = "! settings.json has a wrong value for \"holiday-state\": its default none is used. Valid: none, BB, BE";
         File.WriteAllText(SettingsPath, WrongState);
         byte[] before = File.ReadAllBytes(SettingsPath);
 
