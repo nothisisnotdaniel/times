@@ -276,4 +276,29 @@ public sealed class SettingsPanelTests
         Assert.Matches(@"^› holiday-state +none ", Inner(lines[SettingsPanel.LineOf(row, false, 1)]));
         Assert.Equal(registry.Settings.Count + 4, lines.Length);
     }
+
+    // 562 AC-4: a fallback whose name the rendering registry does not hold still gets its line, so LineOf stays right.
+    [Fact]
+    public void FallbackLine_NameMissingFromTheRegistry_KeepsTheNameOnlyLine_AndTheRowsInPlace()
+    {
+        SettingValues values = SettingValues.FromJson(SettingsStoreTests.Registry(), "{\"settings\":{\"theme\":\"blue\"}}");
+        SettingsRegistry other = new SettingsRegistry();
+        other.RegisterOnOff("round", "Round times", false);
+
+        string[] lines = Render(SettingsPanel.Render(other, values, 0, null), 120);
+
+        Assert.Equal("! settings.json has a wrong value for \"theme\": its default is used.", Inner(lines[1]));
+        Assert.Equal("› round  off  Round times", Inner(lines[SettingsPanel.LineOf(0, false, 1)]));
+        Assert.Equal(5, lines.Length);
+    }
+
+    // 562 AC-1..3: a kind with no valid values to name leaves out the Valid part instead of showing "Valid: .".
+    [Fact]
+    public void FallbackLine_UnknownKind_LeavesOutTheValidPart()
+    {
+        Setting odd = new Setting("odd", "x", (SettingKind)99, "a", 0, 0, []);
+
+        Assert.Equal(string.Empty, SettingsPanel.ValidValues(odd));
+        Assert.Equal("! settings.json has a wrong value for \"odd\": its default a is used.", SettingsPanel.FallbackLine(odd));
+    }
 }

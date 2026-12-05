@@ -13684,7 +13684,7 @@ public sealed class AppTests : IDisposable
         int alertTarget = registry.Settings.ToList().FindIndex(x => x.Name == "alert-target");
         int state = registry.Settings.ToList().FindIndex(x => x.Name == "holiday-state");
         string nextState = registry.Settings[state].Options[1];
-        const string Yellow = "! settings.json has a wrong value for \"holiday-state\": its default none is used. Valid: none, BB, BE";
+        const string YellowStart = "! settings.json has a wrong value for \"holiday-state\": its default none is used. Valid: none, BB, BE";
         File.WriteAllText(SettingsPath, WrongState);
         byte[] before = File.ReadAllBytes(SettingsPath);
 
@@ -13697,7 +13697,7 @@ public sealed class AppTests : IDisposable
         }, SettingsRegistry.CreateDefault(), height: 40);
 
         string[] opened = Assert.Single(PanelScreens(untouched, 40));
-        Assert.Contains(Yellow, opened[1]);
+        Assert.Contains(YellowStart, opened[1]);
         Assert.Equal("none", ValueOf(opened, "holiday-state"));
         Assert.Matches(@"\x1b\[(33|93|38;5;11)m! settings\.json has a wrong value", untouched);
         Assert.DoesNotContain("cannot be read", untouched);
@@ -13719,7 +13719,7 @@ public sealed class AppTests : IDisposable
 
         string[] changed = PanelScreens(other, 40)[^1];
         Assert.Equal("off", ValueOf(changed, "alert-target"));
-        Assert.Contains(Yellow, changed[1]);
+        Assert.Contains(YellowStart, changed[1]);
         Assert.Equal(WrongState[..^2] + ",\"alert-target\":false}}", File.ReadAllText(SettingsPath));
 
         (_, string fixedIt) = RunSettings(c =>
@@ -13737,7 +13737,7 @@ public sealed class AppTests : IDisposable
         }, SettingsRegistry.CreateDefault(), height: 40);
 
         List<string[]> screens = PanelScreens(fixedIt, 40);
-        Assert.Contains(Yellow, screens[0][1]);
+        Assert.Contains(YellowStart, screens[0][1]);
         Assert.Equal(nextState, ValueOf(screens[^1], "holiday-state"));
         Assert.DoesNotContain(screens[^1], r => r.Contains("wrong value", StringComparison.Ordinal));
         Assert.Equal(
