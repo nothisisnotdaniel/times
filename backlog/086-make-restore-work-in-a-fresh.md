@@ -1,4 +1,4 @@
-# 086 Make restore work in a fresh worktree without ./nupkg
+# 086 Note in CLAUDE.md that restore works in a fresh worktree without ./nupkg
 
 As the factory, I want dotnet restore to work in a fresh Times worktree, so that the first Times job that runs in its own worktree does not fail before it builds anything.
 
@@ -15,3 +15,5 @@ factory#74 (job 506) gives each project job its own worktree once it is released
 ## Notes
 
 Proposed by job 506, ux review round 1, nit 2. Do this before the first Times job on the released factory#74.
+
+Backlog grooming 2026-12-06: jobs 562 and 563 restored, built and tested in fresh job worktrees without ./nupkg; only the CLAUDE.md note is left.
